@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bewa — AI mix engine</title>
+<style>
+  :root{
+    --bg:#15171b; --panel:#1c1f25; --panel2:#23272e; --line:#2c313a;
+    --ink:#e7e9ec; --mut:#8b929d; --gold:#d9a441; --gold-dim:#7a5e22;
+    --ok:#5fb37a; --warn:#d98e3f; --bad:#d5635b;
+    --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--mono);
+       font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:920px;margin:0 auto;padding:40px 20px 80px}
+  header{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);
+         padding-bottom:18px;margin-bottom:28px}
+  h1{font-size:22px;margin:0;letter-spacing:1px}
+  h1 b{color:var(--gold)}
+  .tag{color:var(--mut);font-size:12px}
+  .lead{color:var(--mut);font-size:13px;margin:0 0 24px}
+  .lead b{color:var(--ink)}
+  .drop{border:1px dashed var(--line);border-radius:10px;padding:38px 20px;text-align:center;
+        background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
+  .drop:hover,.drop.over{border-color:var(--gold);background:var(--panel2)}
+  .drop b{color:var(--gold)}
+  .drop small{display:block;color:var(--mut);margin-top:8px}
+  .btn{font-family:var(--mono);font-size:13px;border:1px solid var(--gold-dim);
+       background:transparent;color:var(--gold);padding:10px 18px;border-radius:7px;
+       cursor:pointer;letter-spacing:.5px;transition:background .15s,color .15s}
+  .btn:hover{background:var(--gold);color:#15171b}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn:disabled:hover{background:transparent;color:var(--gold)}
+  section{margin-top:34px}
+  .eyebrow{color:var(--mut);font-size:11px;letter-spacing:2px;text-transform:uppercase;
+           margin:0 0 12px;display:flex;align-items:center;gap:10px}
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--line)}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;color:var(--mut);font-weight:400;font-size:11px;
+     text-transform:uppercase;letter-spacing:1px;padding:6px 10px;border-bottom:1px solid var(--line)}
+  td{padding:9px 10px;border-bottom:1px solid var(--panel2);vertical-align:top}
+  tr:hover td{background:var(--panel)}
+  select{font-family:var(--mono);font-size:12px;background:var(--panel2);color:var(--ink);
+         border:1px solid var(--line);border-radius:5px;padding:5px 7px}
+  .reason{color:var(--mut);font-size:11px}
+  .flag{display:inline-block;font-size:10px;color:var(--warn);border:1px solid #3a3026;
+        border-radius:4px;padding:1px 6px;margin:2px 4px 0 0}
+  .clean{color:var(--ok);font-size:11px}
+  /* triage board — the signature element */
+  .board{display:grid;gap:8px}
+  .lane{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;
+        background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+  .lane.lead{border-color:var(--gold-dim);box-shadow:inset 2px 0 0 var(--gold)}
+  .rank{color:var(--mut);font-size:13px}
+  .lane .name{font-size:13px}
+  .lane .meta{font-size:11px;color:var(--mut)}
+  .meter{display:flex;align-items:center;gap:10px}
+  .bar{width:120px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--gold)}
+  .scorenum{font-size:13px;width:30px;text-align:right}
+  .badge{font-size:10px;color:var(--gold);border:1px solid var(--gold-dim);
+         border-radius:4px;padding:1px 6px;margin-left:8px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px}
+  .dl{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .dl a{color:var(--gold);text-decoration:none;border:1px solid var(--line);
+        border-radius:6px;padding:8px 12px;font-size:12px}
+  .dl a:hover{border-color:var(--gold)}
+  .status{color:var(--mut);font-size:12px;min-height:18px;margin-top:10px}
+  .status.err{color:var(--bad)}
+  .hidden{display:none}
+  .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--gold-dim);
+         border-top-color:var(--gold);border-radius:50%;animation:s .7s linear infinite;
+         vertical-align:-1px;margin-right:7px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>BE<b>WA</b></h1>
+    <span class="tag">ai audio-engineer · local · offline</span>
+  </header>
+
+  <p class="lead">Drop a ZIP of WAV stems. Bewa classifies them, <b>triages your vocal
+  takes by how clean they are</b>, builds a rough mix, and exports a master + stems +
+  report. It flags broken takes — <b>you pick the performance.</b></p>
+
+  <div id="drop" class="drop">
+    <b>Drop ZIP of stems</b> or click to choose
+    <small>WAV files only · nothing leaves your machine</small>
+    <input id="file" type="file" accept=".zip" class="hidden" />
+  </div>
+  <div id="status" class="status"></div>
+
+  <section id="classSec" class="hidden">
+    <p class="eyebrow">Session — classification</p>
+    <table>
+      <thead><tr><th>File</th><th>Role</th><th>Why</th><th>Score</th><th>Flags</th></tr></thead>
+      <tbody id="classBody"></tbody>
+    </table>
+  </section>
+
+  <section id="rankSec" class="hidden">
+    <p class="eyebrow">Vocal take triage — cleanest first (not best take)</p>
+    <div id="board" class="board"></div>
+  </section>
+
+  <div class="row">
+    <button id="mixBtn" class="btn hidden">Build mix &amp; export</button>
+    <span id="mixStatus" class="status"></span>
+  </div>
+
+  <section id="outSec" class="hidden">
+    <p class="eyebrow">Output</p>
+    <div id="mixDecisions" class="status"></div>
+    <div id="downloads" class="dl"></div>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const ROLES = ["lead_vocal","vocal_take","harmony","adlib","instrumental","exclude"];
+let SESSION = null, TRACKS = [];
+
+const drop = $("#drop"), fileInput = $("#file");
+drop.onclick = () => fileInput.click();
+fileInput.onchange = e => { if (e.target.files[0]) upload(e.target.files[0]); };
+["dragover","dragenter"].forEach(ev => drop.addEventListener(ev, e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop", e => { const f=e.dataTransfer.files[0]; if(f) upload(f); });
+
+function setStatus(el, html, err){ el.className = "status" + (err?" err":""); el.innerHTML = html; }
+
+async function upload(f){
+  if(!f.name.toLowerCase().endsWith(".zip")){ setStatus($("#status"),"Need a .zip of WAV stems.",true); return; }
+  setStatus($("#status"), '<span class="spin"></span>Extracting & analyzing — this can take a minute on big sessions…');
+  $("#mixBtn").classList.add("hidden"); $("#outSec").classList.add("hidden");
+  const fd = new FormData(); fd.append("file", f);
+  try{
+    const r = await fetch("/api/analyze",{method:"POST",body:fd});
+    const d = await r.json();
+    if(!r.ok){ setStatus($("#status"), d.detail||"Analyze failed.",true); return; }
+    SESSION = d.session; TRACKS = d.tracks;
+    setStatus($("#status"), `Loaded ${TRACKS.length} stem(s). Session ${d.session}. Review roles, then build the mix.`);
+    renderClass(); renderBoard(d.comp);
+    $("#mixBtn").classList.remove("hidden");
+  }catch(err){ setStatus($("#status"), "Network error: "+err.message, true); }
+}
+
+function renderClass(){
+  $("#classSec").classList.remove("hidden");
+  const body = $("#classBody"); body.innerHTML = "";
+  TRACKS.forEach((t,i) => {
+    const tr = document.createElement("tr");
+    const flags = t.flags.length
+      ? t.flags.map(f=>`<span class="flag">${f}</span>`).join("")
+      : '<span class="clean">clean</span>';
+    const opts = ROLES.map(r=>`<option value="${r}" ${r===t.role?"selected":""}>${r}</option>`).join("");
+    tr.innerHTML = `
+      <td>${t.name}<div class="reason">${t.duration_s}s · ${t.channels===1?"mono":"stereo"} · ${t.samplerate} Hz</div></td>
+      <td><select data-i="${i}">${opts}</select></td>
+      <td class="reason">${t.role_reason}</td>
+      <td>${t.score}</td>
+      <td>${flags}</td>`;
+    body.appendChild(tr);
+  });
+  body.querySelectorAll("select").forEach(sel=>{
+    sel.onchange = e => { TRACKS[+e.target.dataset.i].role = e.target.value; renderBoardFromTracks(); };
+  });
+}
+
+function renderBoard(comp){ drawBoard(comp.ranking, comp.comp_lead); }
+function renderBoardFromTracks(){
+  // recompute ranking client-side from current roles (cleanliness order)
+  const pool = TRACKS.filter(t=>t.role==="lead_vocal");
+  const takes = TRACKS.filter(t=>t.role==="vocal_take");
+  const use = (pool.length?pool:takes).slice().sort((a,b)=>b.score-a.score);
+  const lead = use.length?use[0].name:null;
+  drawBoard(use.map((t,i)=>({rank:i+1,name:t.name,score:t.score,flags:t.flags,chosen_lead:t.name===lead})), lead);
+}
+function drawBoard(ranking, lead){
+  const sec = $("#rankSec"), board = $("#board");
+  if(!ranking || !ranking.length){ sec.classList.add("hidden"); return; }
+  sec.classList.remove("hidden"); board.innerHTML = "";
+  ranking.forEach(r=>{
+    const lane = document.createElement("div");
+    lane.className = "lane" + (r.chosen_lead?" lead":"");
+    const meta = r.flags.length ? r.flags.join(" · ") : "clean";
+    lane.innerHTML = `
+      <div class="rank">#${r.rank}</div>
+      <div><div class="name">${r.name}${r.chosen_lead?'<span class="badge">comp lead</span>':""}</div>
+           <div class="meta">${meta}</div></div>
+      <div class="meter"><div class="bar"><i style="width:${r.score}%"></i></div>
+           <div class="scorenum">${r.score}</div></div>`;
+    board.appendChild(lane);
+  });
+}
+
+$("#mixBtn").onclick = async () => {
+  if(!SESSION) return;
+  const roles = {}; TRACKS.forEach(t => roles[t.name] = t.role);
+  $("#mixBtn").disabled = true;
+  setStatus($("#mixStatus"), '<span class="spin"></span>Mixing & exporting…');
+  try{
+    const r = await fetch("/api/mix",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({session:SESSION, roles})});
+    const d = await r.json();
+    if(!r.ok){ setStatus($("#mixStatus"), d.detail||"Mix failed.",true); $("#mixBtn").disabled=false; return; }
+    setStatus($("#mixStatus"), `Done — ${d.mix.duration_s}s master, peak ${d.mix.master_peak_before_db} → ${d.mix.master_peak_after_db} dBFS.`);
+    const dec = d.mix.decisions.map(x=>`${x.name} · ${x.role} ${x.gain_db>=0?"+":""}${x.gain_db}dB · ${x.pan}`).join("<br>");
+    $("#mixDecisions").innerHTML = dec;
+    const dl = $("#downloads"); dl.innerHTML = "";
+    const add = (label,url)=>{ const a=document.createElement("a"); a.href=url; a.textContent=label; a.setAttribute("download",""); dl.appendChild(a); };
+    add("⬇ master.wav", d.downloads.master);
+    add("⬇ report.txt", d.downloads.report);
+    add("⬇ report.json", d.downloads.report_json);
+    d.downloads.stems.forEach((u,i)=>add("stem: "+d.mix.stem_files[i], u));
+    $("#outSec").classList.remove("hidden");
+  }catch(err){ setStatus($("#mixStatus"), "Network error: "+err.message, true); }
+  $("#mixBtn").disabled = false;
+};
+</script>
+</body>
+</html>
